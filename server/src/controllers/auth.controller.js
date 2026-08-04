@@ -1,54 +1,37 @@
-import Admin from "../models/Admin.js";
-import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import Admin from "../models/Admin.js";
 
-export const register = async (req, res) => {
-  try {
-    const { email, password } = req.body;
+function publicAdmin(admin) {
+  return {
+    id: admin._id,
+    email: admin.email,
+    role: admin.role,
+  };
+}
 
-    const existing = await Admin.findOne({ email });
-    if (existing) {
-      return res.status(400).json({ message: "Admin already exists" });
-    }
+export async function login(req, res) {
+  const { email, password } = req.body;
+  const admin = await Admin.findOne({ email: email.toLowerCase() }).select(
+    "+password",
+  );
 
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    const admin = new Admin({
-      email,
-      password: hashedPassword,
-      role: "admin"
-    });
-
-    await admin.save();
-
-    res.status(201).json({ message: "Admin registered successfully" });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+  if (!admin || !(await admin.comparePassword(password))) {
+    return res.status(401).json({ message: "Սխալ էլ․ հասցե կամ գաղտնաբառ։" });
   }
-};
 
-export const login = async (req, res) => {
-  try {
-    const { email, password } = req.body;
+  const token = jwt.sign(
+    { id: admin._id.toString(), role: admin.role },
+    process.env.JWT_SECRET,
+    {
+      expiresIn: process.env.JWT_EXPIRES_IN || "8h",
+      issuer: "codeshelf-academy",
+      audience: "codeshelf-admin",
+    },
+  );
 
-    const admin = await Admin.findOne({ email });
-    if (!admin) {
-      return res.status(400).json({ message: "Invalid credentials" });
-    }
+  return res.json({ token, admin: publicAdmin(admin) });
+}
 
-    const isMatch = await bcrypt.compare(password, admin.password);
-    if (!isMatch) {
-      return res.status(400).json({ message: "Invalid credentials" });
-    }
-
-    const token = jwt.sign(
-      { id: admin._id, role: admin.role },
-      process.env.JWT_SECRET,
-      { expiresIn: "1d" }
-    );
-
-    res.json({ token, admin: {email:admin.email, role: admin.role} });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+export function getCurrentAdmin(req, res) {
+  res.json({ admin: publicAdmin(req.admin) });
+}

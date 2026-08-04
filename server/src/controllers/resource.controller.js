@@ -1,54 +1,52 @@
+import Comment from "../models/Comment.js";
 import Resource from "../models/Resource.js";
+import { getPagination, paginationPayload } from "../utils/query.js";
 
-export const getAllResources = async (req, res) => {
-  try {
-    const resources = await Resource.find();
-    res.json(resources);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+export async function getAllResources(req, res) {
+  const { limit, page, skip } = getPagination(req.query);
+  const filter = req.query.type ? { type: req.query.type } : {};
+  const [resources, total] = await Promise.all([
+    Resource.find(filter)
+      .populate("language", "name logo color")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Resource.countDocuments(filter),
+  ]);
+  res.json(paginationPayload(resources, total, page, limit));
+}
 
-export const getResourceById = async (req, res) => {
-  try {
-    const resource = await Resource.findById(req.params.id);
-    if (!resource)
-      return res.status(404).json({ message: "Resource not found" });
+export async function getResourceById(req, res) {
+  const resource = await Resource.findById(req.params.id).populate(
+    "language",
+    "name logo color",
+  );
+  if (!resource)
+    return res.status(404).json({ message: "Ռեսուրսը չի գտնվել։" });
+  return res.json(resource);
+}
 
-    res.json(resource);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+export async function createResource(req, res) {
+  const resource = await Resource.create(req.body);
+  await resource.populate("language", "name logo color");
+  res.status(201).json(resource);
+}
 
-export const createResource = async (req, res) => {
-  try {
-    const resource = new Resource(req.body);
-    const saved = await resource.save();
-    res.status(201).json(saved);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
+export async function updateResource(req, res) {
+  const resource = await Resource.findByIdAndUpdate(req.params.id, req.body, {
+    new: true,
+    runValidators: true,
+  }).populate("language", "name logo color");
+  if (!resource)
+    return res.status(404).json({ message: "Ռեսուրսը չի գտնվել։" });
+  return res.json(resource);
+}
 
-export const updateResource = async (req, res) => {
-  try {
-    const updated = await Resource.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true }
-    );
-    res.json(updated);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
-
-export const deleteResource = async (req, res) => {
-  try {
-    await Resource.findByIdAndDelete(req.params.id);
-    res.json({ message: "Resource deleted successfully" });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+export async function deleteResource(req, res) {
+  const resource = await Resource.findByIdAndDelete(req.params.id);
+  if (!resource)
+    return res.status(404).json({ message: "Ռեսուրսը չի գտնվել։" });
+  await Comment.deleteMany({ resourceId: resource._id });
+  return res.json({ message: "Ռեսուրսը ջնջվեց։" });
+}

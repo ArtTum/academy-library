@@ -1,54 +1,66 @@
+import Book from "../models/Book.js";
 import Teacher from "../models/Teacher.js";
+import {
+  escapeRegex,
+  getPagination,
+  paginationPayload,
+} from "../utils/query.js";
 
-export const getAllTeachers = async (req, res) => {
-  try {
-    const teachers = await Teacher.find();
-    res.json(teachers);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+export async function getAllTeachers(req, res) {
+  const { limit, page, skip } = getPagination(req.query);
+  const filter = {};
+  if (req.query.featured === "true") filter.featured = true;
+  if (req.query.search?.trim()) {
+    const regex = new RegExp(escapeRegex(req.query.search.trim()), "i");
+    filter.$or = [{ name: regex }, { role: regex }, { languages: regex }];
   }
-};
 
-export const getTeacherById = async (req, res) => {
-  try {
-    const teacher = await Teacher.findById(req.params.id);
-    if (!teacher)
-      return res.status(404).json({ message: "Teacher not found" });
+  const [teachers, total] = await Promise.all([
+    Teacher.find(filter).sort({ featured: -1, name: 1 }).skip(skip).limit(limit).lean(),
+    Teacher.countDocuments(filter),
+  ]);
+  res.json(paginationPayload(teachers, total, page, limit));
+}
 
-    res.json(teacher);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+export async function getTeacherById(req, res) {
+  const teacher = await Teacher.findById(req.params.id).lean();
+  if (!teacher)
+    return res.status(404).json({ message: "Դասախոսը չի գտնվել։" });
 
-export const createTeacher = async (req, res) => {
-  try {
-    const teacher = new Teacher(req.body);
-    const saved = await teacher.save();
-    res.status(201).json(saved);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
+  const books = await Book.find({ teacher: teacher._id })
+    .populate("language", "name logo color")
+    .sort({ rating: -1, createdAt: -1 })
+    .limit(4)
+    .lean();
+  return res.json({
+    ...teacher,
+    books: books.map((book) => ({
+      ...book,
+      ratingsCount: book.ratings?.length || 0,
+      ratings: undefined,
+    })),
+  });
+}
 
-export const updateTeacher = async (req, res) => {
-  try {
-    const updated = await Teacher.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true }
-    );
-    res.json(updated);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-};
+export async function createTeacher(req, res) {
+  const teacher = await Teacher.create(req.body);
+  res.status(201).json(teacher);
+}
 
-export const deleteTeacher = async (req, res) => {
-  try {
-    await Teacher.findByIdAndDelete(req.params.id);
-    res.json({ message: "Teacher deleted successfully" });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
+export async function updateTeacher(req, res) {
+  const teacher = await Teacher.findByIdAndUpdate(req.params.id, req.body, {
+    new: true,
+    runValidators: true,
+  });
+  if (!teacher)
+    return res.status(404).json({ message: "Դասախոսը չի գտնվել։" });
+  return res.json(teacher);
+}
+
+export async function deleteTeacher(req, res) {
+  const teacher = await Teacher.findByIdAndDelete(req.params.id);
+  if (!teacher)
+    return res.status(404).json({ message: "Դասախոսը չի գտնվել։" });
+  await Book.updateMany({ teacher: teacher._id }, { $set: { teacher: null } });
+  return res.json({ message: "Դասախոսը ջնջվեց։" });
+}

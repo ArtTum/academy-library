@@ -5,23 +5,39 @@ const commentSchema = new mongoose.Schema(
     bookId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Book",
-      required: false,
+      default: null,
+      index: true,
     },
     resourceId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Resource",
-      required: false,
+      default: null,
+      index: true,
     },
     text: {
       type: String,
-      required: true,
+      required: [true, "Մեկնաբանությունը պարտադիր է։"],
+      trim: true,
+      minlength: 2,
+      maxlength: 1000,
     },
     author: {
       type: String,
-      default: "Anonymous",
+      default: "Անանուն ընթերցող",
+      trim: true,
+      maxlength: 80,
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
+
+commentSchema.pre("validate", function validateParent(next) {
+  if (Boolean(this.bookId) === Boolean(this.resourceId)) {
+    return next(
+      new Error("Նշեք միայն գիրք կամ միայն ռեսուրս մեկնաբանության համար։"),
+    );
+  }
+  return next();
+});
 
 export default mongoose.model("Comment", commentSchema);

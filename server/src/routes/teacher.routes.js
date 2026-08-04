@@ -1,21 +1,41 @@
 import express from "express";
 import {
+  createTeacher,
+  deleteTeacher,
   getAllTeachers,
   getTeacherById,
-  createTeacher,
   updateTeacher,
-  deleteTeacher,
 } from "../controllers/teacher.controller.js";
-
-import verifyToken from "../middlewares/verifyToken.js";
+import validate from "../middlewares/validate.js";
+import verifyAdmin from "../middlewares/verifyToken.js";
+import asyncHandler from "../utils/asyncHandler.js";
+import {
+  idSchema,
+  teacherCreateSchema,
+  teacherUpdateSchema,
+} from "../validators/schemas.js";
 
 const router = express.Router();
 
-router.get("/", getAllTeachers);
-router.get("/:id", getTeacherById);
-
-router.post("/", verifyToken, createTeacher);
-router.put("/:id", verifyToken, updateTeacher);
-router.delete("/:id", verifyToken, deleteTeacher);
+router.get("/", asyncHandler(getAllTeachers));
+router.get("/:id", validate(idSchema), asyncHandler(getTeacherById));
+router.post(
+  "/",
+  verifyAdmin,
+  validate(teacherCreateSchema),
+  asyncHandler(createTeacher),
+);
+router.put(
+  "/:id",
+  verifyAdmin,
+  validate(teacherUpdateSchema),
+  asyncHandler(updateTeacher),
+);
+router.delete(
+  "/:id",
+  verifyAdmin,
+  validate(idSchema),
+  asyncHandler(deleteTeacher),
+);
 
 export default router;

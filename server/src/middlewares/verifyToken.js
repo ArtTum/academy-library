@@ -1,17 +1,33 @@
 import jwt from "jsonwebtoken";
+import asyncHandler from "../utils/asyncHandler.js";
+import Admin from "../models/Admin.js";
 
-export default function verifyAdmin(req, res, next) {
-  const token = req.headers["authorization"]?.split(" ")[1];
-  if (!token) return res.status(401).json({ message: "No token provided" });
+const verifyAdmin = asyncHandler(async (req, res, next) => {
+  const [scheme, token] = (req.headers.authorization || "").split(" ");
 
-  jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
-    if (err) return res.status(403).json({ message: "Invalid token" });
+  if (scheme !== "Bearer" || !token) {
+    return res.status(401).json({ message: "Մուտք գործելը պարտադիր է։" });
+  }
 
-    if (decoded.role !== "admin") {
-      return res.status(403).json({ message: "Admin access required" });
-    }
+  let payload;
+  try {
+    payload = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    return res.status(401).json({ message: "Մուտքի ժամկետը լրացել է։" });
+  }
 
-    req.userId = decoded.id;
-    next();
-  });
-}
+  if (!["admin", "superadmin"].includes(payload.role)) {
+    return res.status(403).json({ message: "Ադմինի հասանելիություն է պետք։" });
+  }
+
+  const admin = await Admin.findById(payload.id).select("_id email role");
+  if (!admin) {
+    return res.status(401).json({ message: "Ադմինի հաշիվը չի գտնվել։" });
+  }
+
+  req.admin = admin;
+  req.userId = admin._id;
+  return next();
+});
+
+export default verifyAdmin;

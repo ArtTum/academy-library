@@ -1,23 +1,44 @@
 import express from "express";
-import verifyToken from "../middlewares/verifyToken.js";
 import {
+  createBook,
+  deleteBook,
   getAllBooks,
   getBookById,
-  createBook,
+  rateBook,
   updateBook,
-  deleteBook,
 } from "../controllers/book.controller.js";
-import { rateBook } from "../controllers/rating.controller.js";
+import validate from "../middlewares/validate.js";
 import verifyAdmin from "../middlewares/verifyToken.js";
+import asyncHandler from "../utils/asyncHandler.js";
+import {
+  bookCreateSchema,
+  bookUpdateSchema,
+  idSchema,
+  ratingSchema,
+} from "../validators/schemas.js";
 
 const router = express.Router();
 
-router.get("/", getAllBooks);
-router.post("/:id/rate", rateBook);
-router.get("/:id", getBookById);
-
-router.post("/", verifyToken, createBook);
-router.put("/:id", verifyAdmin, updateBook);
-router.delete("/:id", verifyAdmin, deleteBook);
+router.get("/", asyncHandler(getAllBooks));
+router.get("/:id", validate(idSchema), asyncHandler(getBookById));
+router.post("/:id/rate", validate(ratingSchema), asyncHandler(rateBook));
+router.post(
+  "/",
+  verifyAdmin,
+  validate(bookCreateSchema),
+  asyncHandler(createBook),
+);
+router.put(
+  "/:id",
+  verifyAdmin,
+  validate(bookUpdateSchema),
+  asyncHandler(updateBook),
+);
+router.delete(
+  "/:id",
+  verifyAdmin,
+  validate(idSchema),
+  asyncHandler(deleteBook),
+);
 
 export default router;

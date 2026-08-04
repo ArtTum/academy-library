@@ -1,23 +1,41 @@
 import express from "express";
 import {
+  createLanguage,
+  deleteLanguage,
   getAllLanguages,
   getLanguageById,
-  createLanguage,
   updateLanguage,
-  deleteLanguage,
 } from "../controllers/language.controller.js";
-
-import verifyToken from "../middlewares/verifyToken.js";
+import validate from "../middlewares/validate.js";
+import verifyAdmin from "../middlewares/verifyToken.js";
+import asyncHandler from "../utils/asyncHandler.js";
+import {
+  idSchema,
+  languageCreateSchema,
+  languageUpdateSchema,
+} from "../validators/schemas.js";
 
 const router = express.Router();
 
-// Public
-router.get("/", getAllLanguages);
-router.get("/:id", getLanguageById);
-
-// Admin
-router.post("/", verifyToken, createLanguage);
-router.put("/:id", verifyToken, updateLanguage);
-router.delete("/:id", verifyToken, deleteLanguage);
+router.get("/", asyncHandler(getAllLanguages));
+router.get("/:id", validate(idSchema), asyncHandler(getLanguageById));
+router.post(
+  "/",
+  verifyAdmin,
+  validate(languageCreateSchema),
+  asyncHandler(createLanguage),
+);
+router.put(
+  "/:id",
+  verifyAdmin,
+  validate(languageUpdateSchema),
+  asyncHandler(updateLanguage),
+);
+router.delete(
+  "/:id",
+  verifyAdmin,
+  validate(idSchema),
+  asyncHandler(deleteLanguage),
+);
 
 export default router;

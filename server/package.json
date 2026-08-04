@@ -1,22 +1,39 @@
 {
   "name": "academy-library-server",
   "version": "1.0.0",
+  "description": "Production-ready REST API for CodeShelf Academy",
   "type": "module",
   "main": "index.js",
   "scripts": {
     "dev": "nodemon index.js",
+    "dev:demo": "node src/demo.js",
     "start": "node index.js",
-    "seed": "node src/seed.js"
+    "seed": "node src/seed.js",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
+    "compression": "^1.8.1",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^4.19.2",
+    "express-rate-limit": "^8.1.0",
+    "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^8.3.2"
+    "mongoose": "^8.3.2",
+    "morgan": "^1.10.1",
+    "multer": "^2.0.2",
+    "zod": "^4.1.5"
   },
   "devDependencies": {
-    "nodemon": "^3.1.11"
+    "@eslint/js": "^9.34.0",
+    "eslint": "^9.34.0",
+    "globals": "^16.3.0",
+    "mongodb-memory-server": "^10.2.0",
+    "nodemon": "^3.1.14",
+    "supertest": "^7.1.4",
+    "vitest": "^3.2.4"
   }
 }
